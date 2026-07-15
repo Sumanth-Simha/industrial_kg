@@ -1,0 +1,19 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# Large data
+data/
+*.zip
+*.parquet
+*.csv
+
+# Logs
+*.log

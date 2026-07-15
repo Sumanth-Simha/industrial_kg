@@ -1,0 +1,27 @@
+CREATE CONSTRAINT machine_id IF NOT EXISTS
+FOR (m:Machine)
+REQUIRE m.machine_id IS UNIQUE;
+
+CREATE CONSTRAINT component_id IF NOT EXISTS
+FOR (c:Component)
+REQUIRE c.component_id IS UNIQUE;
+
+CREATE CONSTRAINT sensor_id IF NOT EXISTS
+FOR (s:Sensor)
+REQUIRE s.sensor_id IS UNIQUE;
+
+CREATE CONSTRAINT failure_id IF NOT EXISTS
+FOR (f:FailureMode)
+REQUIRE f.failure_id IS UNIQUE;
+
+CREATE CONSTRAINT technician_id IF NOT EXISTS
+FOR (t:Technician)
+REQUIRE t.technician_id IS UNIQUE;
+
+CREATE CONSTRAINT sop_id IF NOT EXISTS
+FOR (s:SOP)
+REQUIRE s.sop_id IS UNIQUE;
+
+CREATE CONSTRAINT spare_id IF NOT EXISTS
+FOR (s:SparePart)
+REQUIRE s.part_id IS UNIQUE;
