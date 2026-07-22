@@ -35,7 +35,14 @@ class OpenAICompatibleClient:
         self.client = None
 
         if self.enabled:
-            self.client = genai.Client(api_key=self.config.api_key)
+            # The SDK timeout is expressed in milliseconds.  Without this,
+            # a stalled upstream request can outlive the browser request.
+            self.client = genai.Client(
+                api_key=self.config.api_key,
+                http_options=types.HttpOptions(
+                    timeout=self.config.timeout_seconds * 1000
+                ),
+            )
 
     @property
     def enabled(self) -> bool:
@@ -59,7 +66,7 @@ class OpenAICompatibleClient:
 
         last_exception = None
 
-        for attempt in range(1, 6):
+        for attempt in range(1, self.config.retry_count + 1):
 
             try:
 
@@ -92,7 +99,7 @@ class OpenAICompatibleClient:
                     wait = min(2 ** attempt, 15)
 
                     print(
-                        f"[Gemini Retry {attempt}/5] "
+                        f"[Gemini Retry {attempt}/{self.config.retry_count}] "
                         f"Temporary server error. Retrying in {wait} seconds..."
                     )
 

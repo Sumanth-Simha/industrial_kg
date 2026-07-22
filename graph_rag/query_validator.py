@@ -65,6 +65,9 @@ class QueryValidator:
             return
 
         try:
+            # Check connectivity once before the metadata queries.  Without this,
+            # an offline database causes three long retry loops during startup.
+            self.connection.ping()
             labels = self.connection.execute_read(lambda tx: [record["label"] for record in tx.run("CALL db.labels() YIELD label RETURN label")])
             rels = self.connection.execute_read(lambda tx: [record["relationshipType"] for record in tx.run("CALL db.relationshipTypes() YIELD relationshipType RETURN relationshipType")])
             props = self.connection.execute_read(lambda tx: [record["propertyKey"] for record in tx.run("CALL db.propertyKeys() YIELD propertyKey RETURN propertyKey")])

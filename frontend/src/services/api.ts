@@ -12,17 +12,31 @@ export interface QueryResponse {
   execution_time: number;
 }
 
-const BASE_URL =
-  (typeof import.meta !== "undefined" && (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL) ||
-  "http://localhost:8000";
+function resolveBaseUrl() {
+  const raw =
+    typeof import.meta !== "undefined"
+      ? (import.meta as { env?: { VITE_API_URL?: string } }).env?.VITE_API_URL
+      : undefined;
+
+  if (!raw) {
+    return "/api";
+  }
+
+  const trimmed = raw.replace(/\/+$/, "");
+  return trimmed.endsWith("/api") ? trimmed : `${trimmed}/api`;
+}
+
+const BASE_URL = resolveBaseUrl();
 
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { "Content-Type": "application/json" },
-  timeout: 60_000,
+  // A request can make separate model calls to generate Cypher and an answer.
+  // This intentionally exceeds their bounded backend timeouts.
+  timeout: 90_000,
 });
 
 export async function askQuestion(question: string): Promise<QueryResponse> {
-  const { data } = await api.post<QueryResponse>("/api/query", { question });
+  const { data } = await api.post<QueryResponse>("/query", { question });
   return data;
 }

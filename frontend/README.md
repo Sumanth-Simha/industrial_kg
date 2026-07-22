@@ -86,6 +86,10 @@ npm run preview
 
 The frontend is designed so that all backend communication should go through `src/services/`.
 
+By default the app calls `/api` on the current origin, which lets the Vite dev server proxy requests to FastAPI during local development.
+
+If you need to point at a remote backend, set `VITE_API_URL` to either the backend root such as `http://localhost:8000` or the API prefix such as `http://localhost:8000/api`.
+
 Expected API examples include:
 
 - `POST /api/query` - Send a chat question
