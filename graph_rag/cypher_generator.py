@@ -16,9 +16,18 @@ from .prompt_templates import (
 
 def _strip_code_fences(text: str) -> str:
     cleaned = text.strip()
+
     if cleaned.startswith("```"):
         cleaned = re.sub(r"^```(?:cypher)?\s*", "", cleaned, flags=re.IGNORECASE)
         cleaned = re.sub(r"\s*```$", "", cleaned)
+
+    # Extract only the Cypher query
+    lines = cleaned.splitlines()
+
+    for i, line in enumerate(lines):
+        if line.strip().upper().startswith(("MATCH", "WITH", "CALL")):
+            return "\n".join(lines[i:]).strip()
+
     return cleaned.strip()
 
 
@@ -29,42 +38,102 @@ class CypherGenerator:
         self.client = client or OpenAICompatibleClient(self.settings.llm)
 
     def generate(self, question: str) -> str:
+        examples = self._select_examples(question)
+
         if self.client.enabled:
-            prompt = build_cypher_prompt(question, self.schema, FEW_SHOT_CYPHER_EXAMPLES)
+            prompt = build_cypher_prompt(
+                question=question,
+                schema=self.schema,
+                examples=examples,
+            )
+
             try:
                 response = self.client.generate(
                     system_prompt=build_cypher_system_prompt(),
                     user_prompt=prompt,
                 )
+
+                cypher = _strip_code_fences(response)
+
                 print("\n================ GENERATED CYPHER ================")
-                print(response)
+                print(f"Question : {question}")
+                print(f"Examples : {len(examples)}")
+                print(cypher)
                 print("==================================================\n")
-                return _strip_code_fences(response)
+
+                return cypher
+
             except Exception as e:
-                print("\n===== CYPHER LLM ERROR =====")
+                print("\n===== CYPHER GENERATION FAILED =====")
                 print(type(e).__name__)
                 print(e)
-                return self._rule_based_cypher(question)
+                print("Falling back to rule-based generation.\n")
 
         return self._rule_based_cypher(question)
 
-    def repair(self, question: str, bad_query: str, errors: Sequence[str]) -> str:
+    def repair(
+        self,
+        question: str,
+        bad_query: str,
+        errors: Sequence[str],
+    ) -> str:
+
         if self.client.enabled:
-            prompt = build_correction_prompt(question, bad_query, errors, self.schema)
+
+            prompt = build_correction_prompt(
+                question,
+                bad_query,
+                errors,
+                self.schema,
+            )
+
             try:
+
                 response = self.client.generate(
                     system_prompt=build_cypher_system_prompt(),
                     user_prompt=prompt,
                 )
+
+                repaired = _strip_code_fences(response)
+
                 print("\n================ REPAIRED CYPHER ================")
-                print(response)
+                print(repaired)
                 print("=================================================\n")
-                return _strip_code_fences(response)
-            except Exception:
-                pass
+
+                return repaired
+
+            except Exception as e:
+
+                print("\n===== CYPHER REPAIR FAILED =====")
+                print(type(e).__name__)
+                print(e)
+                print("Using rule-based fallback.\n")
 
         return self._rule_based_cypher(question)
+    def _select_examples(
+        self,
+        question: str,
+        limit: int = 6,
+    ) -> tuple:
 
+        question = question.lower()
+
+        scored = []
+
+        for example in FEW_SHOT_CYPHER_EXAMPLES:
+
+            score = 0
+
+            for word in question.split():
+
+                if word in example.question.lower():
+                    score += 1
+
+            scored.append((score, example))
+
+        scored.sort(key=lambda x: x[0], reverse=True)
+
+        return tuple(example for _, example in scored[:limit])
     def _rule_based_cypher(self, question: str) -> str:
         normalized = question.lower()
 

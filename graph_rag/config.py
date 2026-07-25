@@ -308,16 +308,16 @@ def load_neo4j_config() -> Neo4jConfig:
 
 
 def load_llm_config() -> LLMConfig:
-    provider = _env_str("GRAPH_RAG_LLM_PROVIDER", "openai-compatible")
+    provider = _env_str("GRAPH_RAG_LLM_PROVIDER", "ollama")
     enabled = _env_bool("GRAPH_RAG_LLM_ENABLED", True)
     if provider.lower() in {"disabled", "mock", "none"}:
         enabled = False
 
     return LLMConfig(
         provider=provider,
-        base_url=_env_str("GRAPH_RAG_LLM_BASE_URL", "https://api.openai.com/v1"),
+        base_url=_env_str("GRAPH_RAG_LLM_BASE_URL", "http://localhost:11434"),
         api_key=_env_str("GRAPH_RAG_LLM_API_KEY", ""),
-        model=_env_str("GRAPH_RAG_LLM_MODEL", "gpt-4.1-mini"),
+        model=_env_str("GRAPH_RAG_LLM_MODEL", "qwen3:8b"),
         temperature=_env_float("GRAPH_RAG_LLM_TEMPERATURE", 0.1),
         max_tokens=_env_int("GRAPH_RAG_LLM_MAX_TOKENS", 900),
         timeout_seconds=_env_int("GRAPH_RAG_LLM_TIMEOUT_SECONDS", 120),

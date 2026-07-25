@@ -80,6 +80,13 @@ class QueryValidator:
         errors: list[str] = []
 
         if not normalized:
+            upper = normalized.upper()
+
+            if "MATCH" not in upper:
+                errors.append("Cypher query must contain at least one MATCH clause.")
+
+            if "RETURN" not in upper:
+                errors.append("Cypher query must contain a RETURN clause.")
             return CypherValidationResult(False, ("Cypher query is empty.",), normalized)
 
         if ";" in normalized:
@@ -91,7 +98,11 @@ class QueryValidator:
 
         if not self._has_allowed_read_structure(normalized):
             errors.append("Query uses unsupported Cypher clauses.")
+        if normalized.count("(") != normalized.count(")"):
+            errors.append("Unbalanced parentheses detected.")
 
+        if normalized.count("[") != normalized.count("]"):
+            errors.append("Unbalanced relationship brackets detected.")
         labels = set(NODE_LABEL_PATTERN.findall(normalized))
         relationship_types = set(REL_TYPE_PATTERN.findall(normalized))
         property_keys = set(PROPERTY_ACCESS_PATTERN.findall(normalized))
@@ -107,25 +118,70 @@ class QueryValidator:
             errors.append(f"Unknown relationship types: {', '.join(unknown_relationships)}")
         if unknown_properties:
             errors.append(f"Unknown properties: {', '.join(unknown_properties)}")
+        # -----------------------------
+        # Semantic validation
+        # -----------------------------
+
+        # Prevent SIZE() being used on a node variable
+        size_node_pattern = re.compile(
+            r"SIZE\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)",
+            re.IGNORECASE,
+        )
+
+        for match in size_node_pattern.finditer(normalized):
+            variable = match.group(1)
+
+            # Ignore property access like SIZE(m.name)
+            if f"{variable}." not in normalized:
+                errors.append(
+                    f"Invalid use of SIZE() on node variable '{variable}'. "
+                    "SIZE() may only be used on strings or lists."
+                )
+
+        # Prevent ordering by SIZE(node)
+        if re.search(r"ORDER\s+BY\s+SIZE\s*\(", normalized, re.IGNORECASE):
+            errors.append(
+                "ORDER BY SIZE(node) is not valid Cypher."
+            )
 
         return CypherValidationResult(not errors, tuple(errors), normalized)
 
     def _normalize(self, cypher: str) -> str:
         cypher = cypher.strip()
-        if cypher.startswith("```"):
-            cypher = cypher.strip("`")
+
+        cypher = re.sub(
+            r"^```(?:cypher)?",
+            "",
+            cypher,
+            flags=re.IGNORECASE,
+        )
+
+        cypher = re.sub(
+            r"```$",
+            "",
+            cypher,
+        )
+
         return re.sub(r"\s+", " ", cypher).strip()
 
     def _has_allowed_read_structure(self, cypher: str) -> bool:
-        words = re.findall(r"[A-Z][A-Z_ ]+", cypher.upper())
-        allowed = {keyword.upper() for keyword in ALLOWED_READ_KEYWORDS}
-        for word in words:
-            normalized = word.strip()
-            if not normalized:
-                continue
-            if normalized in allowed:
-                continue
-        return True
+
+        forbidden = [
+            "CREATE",
+            "MERGE",
+            "DELETE",
+            "SET",
+            "REMOVE",
+            "DROP",
+            "LOAD CSV",
+            "FOREACH",
+            "CALL DBMS",
+            "CALL APOC",
+        ]
+
+        upper = cypher.upper()
+
+        return not any(token in upper for token in forbidden)
 
     def _keys_from_maps(self, cypher: str) -> set[str]:
         keys: set[str] = set()

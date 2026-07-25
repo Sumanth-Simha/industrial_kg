@@ -3,12 +3,15 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass
 from typing import Any, Iterable, Mapping, Sequence
-
+import time
 from .config import GraphSchema, QueryConfig, load_settings
 from .graph_connection import GraphConnection
 from .query_validator import QueryValidator
+start = time.perf_counter()
 
+records = ...
 
+elapsed = time.perf_counter()-start
 def _serialize_value(value: Any) -> Any:
     if value is None or isinstance(value, (str, int, float, bool)):
         return value
@@ -64,12 +67,40 @@ class GraphRetriever:
             result = tx.run(validation.normalized_query, params)
             return [_serialize_record(record.data()) for record in result]
 
-        records = self.connection.execute_read(_work)
+        try:
+            records = self.connection.execute_read(_work)
+
+        except Exception as e:
+            raise RuntimeError(
+                f"""
+        Neo4j query execution failed.
+
+        Query:
+
+        {validation.normalized_query}
+
+        Parameters:
+
+        {params}
+
+        Error:
+
+        {e}
+        """
+            )
         return {
+
             "query": validation.normalized_query,
+
             "parameters": params,
+
             "count": len(records),
+
             "records": records,
+
+            "execution_time": elapsed,
+
+            "validated": True,
         }
 
     def run_query(self, cypher: str, parameters: Mapping[str, Any] | None = None) -> dict[str, Any]:

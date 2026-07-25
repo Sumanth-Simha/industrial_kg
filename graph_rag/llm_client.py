@@ -1,11 +1,9 @@
 from __future__ import annotations
 
-import time
 from dataclasses import dataclass
 from typing import Any, Protocol
 
-from google import genai
-from google.genai import types
+from ollama import chat
 
 from .config import LLMConfig
 
@@ -27,23 +25,15 @@ class OpenAICompatibleClient:
 
     The rest of the project still imports
     OpenAICompatibleClient, but internally this
-    uses Google's official Gemini SDK.
+    uses Ollama + Qwen.
     """
 
     def __init__(self, config: LLMConfig):
         self.config = config
-        self.client = None
-
-        if self.enabled:
-            self.client = genai.Client(api_key=self.config.api_key)
 
     @property
     def enabled(self) -> bool:
-        return (
-            self.config.enabled
-            and bool(self.config.api_key)
-            and bool(self.config.model)
-        )
+        return self.config.enabled
 
     def generate(
         self,
@@ -53,56 +43,44 @@ class OpenAICompatibleClient:
     ) -> str:
 
         if not self.enabled:
-            raise RuntimeError(
-                "Gemini client is disabled or missing configuration."
+            raise RuntimeError("LLM client is disabled.")
+
+        prompt = f"""System:
+{system_prompt}
+
+User:
+{user_prompt}
+"""
+
+        try:
+            response = chat(
+            model=self.config.model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+                {
+                    "role": "user",
+                    "content": user_prompt,
+                },
+            ],
+        )
+
+            content = response["message"]["content"].strip()
+
+            print("\n========== RAW OLLAMA RESPONSE ==========")
+            print(repr(content))
+            print("=========================================\n")
+
+            # Remove markdown fences if Qwen adds them
+            content = (
+                content.replace("```cypher", "")
+                .replace("```", "")
+                .strip()
             )
 
-        last_exception = None
+            return content
 
-        for attempt in range(1, 6):
-
-            try:
-
-                response = self.client.models.generate_content(
-                    model=self.config.model,
-                    contents=user_prompt,
-                    config=types.GenerateContentConfig(
-                        system_instruction=system_prompt,
-                        temperature=self.config.temperature,
-                        max_output_tokens=self.config.max_tokens,
-                    ),
-                )
-
-                if response is None:
-                    raise RuntimeError("Gemini returned no response.")
-
-                if not getattr(response, "text", None):
-                    raise RuntimeError("Gemini returned an empty response.")
-
-                return response.text.strip()
-
-            except Exception as e:
-
-                last_exception = e
-                message = str(e)
-
-                # Retry only temporary server-side failures
-                if any(x in message for x in ("503", "UNAVAILABLE", "429", "500")):
-
-                    wait = min(2 ** attempt, 15)
-
-                    print(
-                        f"[Gemini Retry {attempt}/5] "
-                        f"Temporary server error. Retrying in {wait} seconds..."
-                    )
-
-                    time.sleep(wait)
-                    continue
-
-                raise RuntimeError(
-                    f"Gemini request failed: {e}"
-                ) from e
-
-        raise RuntimeError(
-            f"Gemini failed after 5 attempts.\n{last_exception}"
-        )
+        except Exception as e:
+            raise RuntimeError(f"Ollama request failed: {e}") from e
