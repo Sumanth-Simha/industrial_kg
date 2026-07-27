@@ -31,7 +31,7 @@ if (-not $pythonPath) {
     throw 'Python was not found on PATH. Install Python or activate the repository environment before running start-dev.'
 }
 
-$npmPath = Get-CommandPath -Name 'npm'
+$npmPath = Get-CommandPath -Name 'npm.cmd'
 if (-not $npmPath) {
     throw 'npm was not found on PATH. Install Node.js before running start-dev.'
 }

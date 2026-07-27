@@ -27,6 +27,47 @@ build_processed_data()
 
 ## Run the app
 
+Run the backend and frontend in separate terminals from the repository root.
+
+### Backend
+
+```cmd
+venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 8000
+```
+
+The backend is available at `http://127.0.0.1:8000`; verify it with
+`http://127.0.0.1:8000/api/health`.
+
+### Frontend
+
+```cmd
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://127.0.0.1:5173` in your browser. The Vite development server
+proxies `/api` requests to the backend on port `8000`.
+
+### Services required for answers
+
+The interface sends each question to the backend. For real graph-grounded
+answers, the backend machine also needs:
+
+- Neo4j running with the industrial knowledge-graph data loaded and the
+  `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` values configured in `.env`.
+- Ollama running locally with the configured model:
+
+```cmd
+ollama pull qwen3:8b
+ollama serve
+```
+
+If Neo4j is unavailable, the UI will show the backend's database connection
+error rather than returning a hardcoded answer.
+
+### Start both services (Windows)
+
 To start the backend and frontend together on Windows, run:
 
 ```powershell

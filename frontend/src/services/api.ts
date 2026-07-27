@@ -31,8 +31,6 @@ const BASE_URL = resolveBaseUrl();
 export const api = axios.create({
   baseURL: BASE_URL,
   headers: { "Content-Type": "application/json" },
-  // A request can make separate model calls to generate Cypher and an answer.
-  // This intentionally exceeds their bounded backend timeouts.
   timeout: 90_000,
 });
 

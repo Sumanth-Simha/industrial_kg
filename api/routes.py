@@ -75,8 +75,6 @@ def query(req: QueryRequest):
 def health():
     return {
         "status": "healthy",
-        "neo4j": True,
-        "gemini": True,
     }
 
 
