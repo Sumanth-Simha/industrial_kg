@@ -4,6 +4,8 @@ import threading
 import time
 from importlib import import_module
 from typing import Any, Callable
+from urllib.parse import urlparse
+import socket
 
 from .config import Neo4jConfig, load_neo4j_config
 
@@ -23,19 +25,6 @@ class GraphConnection:
 
     def __init__(self, config: Neo4jConfig | None = None):
         self.config = config or load_neo4j_config()
-
-        # ============================
-        # DEBUG
-        # ============================
-        print("\n" + "=" * 70)
-        print("GRAPH CONNECTION CONFIGURATION")
-        print("=" * 70)
-        print("URI      :", self.config.uri)
-        print("USER     :", self.config.user)
-        print("PASSWORD :", repr(self.config.password))
-        print("DATABASE :", self.config.database)
-        print("=" * 70 + "\n")
-        # ============================
 
         self._ensure_driver()
 
@@ -84,6 +73,9 @@ class GraphConnection:
         last_error = None
         timeout_seconds = timeout_seconds or self.config.connection_timeout
 
+        self._ensure_driver()
+        self._assert_bolt_endpoint_reachable()
+
         for attempt in range(1, retries + 1):
             try:
                 with self.driver.session(
@@ -124,13 +116,28 @@ class GraphConnection:
 
         raise last_error
 
-    def execute_read(self, work, *, retries=3):
+    def _assert_bolt_endpoint_reachable(self) -> None:
+        """Fail promptly when the configured Bolt endpoint is not running."""
+        parsed = urlparse(self.config.uri)
+        host = parsed.hostname
+        if not host:
+            raise ValueError(f"Invalid Neo4j URI: {self.config.uri}")
+
+        port = parsed.port or 7687
+        with socket.create_connection(
+            (host, port), timeout=self.config.connection_timeout
+        ):
+            pass
+
+    def execute_read(self, work, *, retries=1):
         return self._execute("read", work, retries=retries)
 
-    def execute_write(self, work, *, retries=3):
+    def execute_write(self, work, *, retries=1):
         return self._execute("write", work, retries=retries)
 
     def ping(self):
+        self._ensure_driver()
+
         def _work(tx):
             record = tx.run("RETURN 'OK' AS status").single()
             return record["status"]

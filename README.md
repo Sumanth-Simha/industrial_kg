@@ -25,6 +25,16 @@ from etl import build_processed_data
 build_processed_data()
 ```
 
+## Run the app
+
+To start the backend and frontend together on Windows, run:
+
+```powershell
+.\start-dev.cmd
+```
+
+This launches the backend on `http://127.0.0.1:8000` and the frontend on `http://127.0.0.1:5173`.
+
 ## Outputs
 
 The pipeline writes these files into `data/processed/`:

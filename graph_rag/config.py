@@ -299,7 +299,9 @@ def load_neo4j_config() -> Neo4jConfig:
         user=_env_str("NEO4J_USER", "neo4j"),
         password=_env_str("NEO4J_PASSWORD", "password"),
         database=os.getenv("NEO4J_DATABASE") or None,
-        connection_timeout=_env_int("NEO4J_CONNECTION_TIMEOUT", 120),
+        # Fail quickly when Neo4j is unavailable.  A web request should return an
+        # actionable error instead of outliving the frontend request timeout.
+        connection_timeout=_env_int("NEO4J_CONNECTION_TIMEOUT", 3),
         max_connection_lifetime=_env_int("NEO4J_MAX_CONNECTION_LIFETIME", 3600),
         keep_alive=_env_bool("NEO4J_KEEP_ALIVE", True),
         max_connection_pool_size=_env_int("NEO4J_MAX_CONNECTION_POOL_SIZE", 50),
@@ -320,8 +322,10 @@ def load_llm_config() -> LLMConfig:
         model=_env_str("GRAPH_RAG_LLM_MODEL", "qwen3:8b"),
         temperature=_env_float("GRAPH_RAG_LLM_TEMPERATURE", 0.1),
         max_tokens=_env_int("GRAPH_RAG_LLM_MAX_TOKENS", 900),
-        timeout_seconds=_env_int("GRAPH_RAG_LLM_TIMEOUT_SECONDS", 120),
-        retry_count=_env_int("GRAPH_RAG_LLM_RETRY_COUNT", 3),
+        # Each question can need two model calls (Cypher plus answer), so keep
+        # each call bounded well below the browser request limit.
+        timeout_seconds=_env_int("GRAPH_RAG_LLM_TIMEOUT_SECONDS", 30),
+        retry_count=_env_int("GRAPH_RAG_LLM_RETRY_COUNT", 2),
         enabled=enabled,
     )
 

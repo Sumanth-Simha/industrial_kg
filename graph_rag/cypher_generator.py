@@ -137,6 +137,15 @@ class CypherGenerator:
     def _rule_based_cypher(self, question: str) -> str:
         normalized = question.lower()
 
+        if "high risk" in normalized or "high-risk" in normalized:
+            return (
+                "MATCH (m:Machine)-[:HAS_COMPONENT]->(:Component)-[:HAS_SENSOR]->(:Sensor)"
+                "-[:GENERATES]->(:SensorReading)-[:DETECTED_FAULT]->(f:Fault) "
+                "RETURN m.machine_id AS machine_id, m.machine_name AS machine_name, "
+                "count(f) AS fault_count "
+                "ORDER BY fault_count DESC LIMIT 5"
+            )
+
         if "highest number of faults" in normalized or "most faults" in normalized:
 
             limit = 1
