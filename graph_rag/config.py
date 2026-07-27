@@ -317,7 +317,7 @@ def load_llm_config() -> LLMConfig:
         provider=provider,
         base_url=_env_str("GRAPH_RAG_LLM_BASE_URL", "http://localhost:11434"),
         api_key=_env_str("GRAPH_RAG_LLM_API_KEY", ""),
-        model=_env_str("GRAPH_RAG_LLM_MODEL", "qwen3:8b"),
+        model=_env_str("GRAPH_RAG_LLM_MODEL", "qwen2.5:7b"),
         temperature=_env_float("GRAPH_RAG_LLM_TEMPERATURE", 0.1),
         max_tokens=_env_int("GRAPH_RAG_LLM_MAX_TOKENS", 900),
         timeout_seconds=_env_int("GRAPH_RAG_LLM_TIMEOUT_SECONDS", 120),
